@@ -14,7 +14,6 @@ jobs:
           node-version: '22'
 
       - name: Setup Java 17
-        id: setup-java
         uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
@@ -25,13 +24,25 @@ jobs:
 
       - name: Build with Capacitor
         run: |
+          set -e
+          JAVA17_HOME=$(dirname $(dirname $(readlink -f $(/usr/lib/jvm/temurin-17-jdk-amd64/bin/javac 2>/dev/null || find /usr/lib/jvm -name "javac" -path "*17*" | head -n 1))))
+          export JAVA_HOME="$JAVA17_HOME"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          echo "Using JAVA_HOME=$JAVA_HOME"
+          "$JAVA_HOME/bin/java" -version
+
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "BadrCalculator" "com.badr.calculator" --web-dir www
           npx cap add android
+
           echo "sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" > android/local.properties
-          echo "org.gradle.java.home=${{ steps.setup-java.outputs.path }}" >> android/gradle.properties
+          echo "org.gradle.java.home=$JAVA_HOME" >> android/gradle.properties
+
+          find . -name "build.gradle" -exec sed -i 's/JavaVersion\.VERSION_21/JavaVersion.VERSION_17/g' {} +
+
           sed -i 's/<string name="app_name">.*<\/string>/<string name="app_name">حاسبة بدر<\/string>/g' android/app/src/main/res/values/strings.xml
+
           for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
             case $dir in
               mipmap-mdpi) size=48 ;;
@@ -44,14 +55,14 @@ jobs:
             convert www/badr.jpg -resize ${size}x${size}^ -gravity center -extent ${size}x${size} android/app/src/main/res/$dir/ic_launcher_round.png
             convert www/badr.jpg -resize ${size}x${size}^ -gravity center -extent ${size}x${size} android/app/src/main/res/$dir/ic_launcher_foreground.png
           done
+
           npx cap sync android
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Badr-Calculator-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          
