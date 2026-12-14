@@ -5,12 +5,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -18,22 +19,16 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Setup ImageMagick
+      - name: Install ImageMagick
         run: sudo apt-get update && sudo apt-get install -y imagemagick
 
-      - name: Initialize Capacitor, Set Name & Icon, and Build APK
+      - name: Build with Capacitor
         run: |
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "BadrCalculator" "com.badr.calculator" --web-dir www
           npx cap add android
-
-          node -e 'const fs=require("fs"); const c=JSON.parse(fs.readFileSync("capacitor.config.json","utf8")); c.appName="حاسبة بدر"; fs.writeFileSync("capacitor.config.json",JSON.stringify(c,null,2));'
           sed -i 's/<string name="app_name">.*<\/string>/<string name="app_name">حاسبة بدر<\/string>/g' android/app/src/main/res/values/strings.xml
-
           for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
             case $dir in
               mipmap-mdpi) size=48 ;;
@@ -46,7 +41,6 @@ jobs:
             convert www/badr.jpg -resize ${size}x${size}^ -gravity center -extent ${size}x${size} android/app/src/main/res/$dir/ic_launcher_round.png
             convert www/badr.jpg -resize ${size}x${size}^ -gravity center -extent ${size}x${size} android/app/src/main/res/$dir/ic_launcher_foreground.png
           done
-
           npx cap sync android
           cd android
           chmod +x gradlew
