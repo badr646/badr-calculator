@@ -13,7 +13,8 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Setup Java
+      - name: Setup Java 17
+        id: setup-java
         uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
@@ -29,6 +30,7 @@ jobs:
           npx cap init "BadrCalculator" "com.badr.calculator" --web-dir www
           npx cap add android
           echo "sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" > android/local.properties
+          echo "org.gradle.java.home=${{ steps.setup-java.outputs.path }}" >> android/gradle.properties
           sed -i 's/<string name="app_name">.*<\/string>/<string name="app_name">حاسبة بدر<\/string>/g' android/app/src/main/res/values/strings.xml
           for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
             case $dir in
